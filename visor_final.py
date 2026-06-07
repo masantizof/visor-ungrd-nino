@@ -1,10 +1,8 @@
 import streamlit as st
 import pandas as pd
-import folium
+import plotly.express as px
 import os
 import json
-import altair as alt
-from streamlit_folium import st_folium
 import base64
 import io
 
@@ -13,6 +11,8 @@ st.set_page_config(page_title="Visor Analítico Maestro UNGRD", layout="wide", p
 
 st.markdown("""
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+    html, body, [class*="css"] { font-family: 'Inter', 'Segoe UI', sans-serif; }
     #MainMenu {visibility: hidden;}
     header {background: transparent !important;}
     div.block-container { padding-top: 2rem !important; }
@@ -21,18 +21,27 @@ st.markdown("""
         background: linear-gradient(135deg, #F9E031 30%, #003366 30%, #003366 40%, transparent 40%);
         z-index: 999; pointer-events: none;
     }
-    .seccion-titulo { color: #003366; font-weight: 900; font-size: 26px; margin-top: -40px; margin-bottom: 15px; line-height: 1.2;}
+    .seccion-titulo { color: #003366; font-weight: 900; font-size: 26px; margin-top: -40px; margin-bottom: 15px; line-height: 1.2; }
     [data-testid="stSidebarUserContent"] > div:first-child {
         position: -webkit-sticky; position: sticky; top: 0px; z-index: 999999;
         background-color: #f0f2f6; padding-top: 1rem; padding-bottom: 0.5rem; margin-top: -4rem;
     }
     .cajon-logo { background-color: #ffffff; padding: 15px 15px 10px 15px; border-radius: 12px; box-shadow: 0px 4px 10px rgba(0,0,0,0.1); text-align: center; }
     .cinta-institucional { height: 6px; width: 100%; background: linear-gradient(to right, #00A650 25%, #F9E031 25% 50%, #004F9F 50% 75%, #E30613 75%); border-radius: 3px; margin-top: 12px; }
-    .kpi-card { background-color: #ffffff; border-left: 5px solid #0056b3; padding: 10px 8px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center;}
-    .kpi-valor { font-size: clamp(13px, 1.4vw, 20px); font-weight: 900; color: #2c3e50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .kpi-titulo { font-size: 10px; color: #7f8c8d; font-weight: bold; text-transform: uppercase; white-space: nowrap; }
-    .footer { font-family: 'Segoe UI', sans-serif; font-size: 13px; color: #495057; margin-top: 40px; padding-top: 15px; border-top: 2px solid #dee2e6; background-color: #f8f9fa; padding: 20px; border-radius: 5px; }
-    .glosario-caja { background-color: #e9ecef; padding: 15px 20px; border-radius: 5px; border-left: 4px solid #17a2b8; margin-top: 40px; font-size: 13.5px; color: #495057; }
+    .kpi-card {
+        background: linear-gradient(160deg, #ffffff 0%, #f4f8ff 100%);
+        border-left: 5px solid #0056b3;
+        padding: 12px 10px;
+        border-radius: 10px;
+        box-shadow: 0 2px 12px rgba(0,86,179,0.10);
+        text-align: center;
+        transition: transform 0.18s, box-shadow 0.18s;
+    }
+    .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,86,179,0.18); }
+    .kpi-valor { font-size: clamp(13px, 1.4vw, 20px); font-weight: 900; color: #1a2e50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.3px; }
+    .kpi-titulo { font-size: 9px; color: #6c7a89; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; white-space: nowrap; margin-bottom: 4px; }
+    .footer { font-family: 'Inter', 'Segoe UI', sans-serif; font-size: 13px; color: #495057; margin-top: 40px; padding: 20px; border-top: 2px solid #dee2e6; background-color: #f8f9fa; border-radius: 8px; }
+    .glosario-caja { background: linear-gradient(135deg, #e8f4f8 0%, #e9ecef 100%); padding: 16px 20px; border-radius: 8px; border-left: 4px solid #17a2b8; margin-top: 40px; font-size: 13.5px; color: #495057; line-height: 1.7; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -61,7 +70,7 @@ def cargar_base_maestra():
     df['EVENTO'] = df['EVENTO'].replace({"Sequia": "Sequía", "Creciente subita": "Creciente súbita", "Tormenta electrica": "Tormenta eléctrica", "Inundacion": "Inundación"})
     df = df[(df['FECHA_DATETIME'] >= '2023-06-01') & (df['FECHA_DATETIME'] <= '2024-05-31 23:59:59')].copy()
     df['PERIODO_MENSUAL'] = df['FECHA_DATETIME'].dt.strftime('%Y-%m')
-    
+
     def clasificar_trimestre(fecha):
         m = fecha.month; y = fecha.year
         if y == 2023 and m in [6, 7, 8]: return "junio a agosto"
@@ -69,10 +78,9 @@ def cargar_base_maestra():
         elif (y == 2023 and m == 12) or (y == 2024 and m in [1, 2]): return "diciembre a febrero"
         elif y == 2024 and m in [3, 4, 5]: return "marzo a mayo"
         return None
-        
+
     df['TRIMESTRE_FORMAL'] = df['FECHA_DATETIME'].apply(clasificar_trimestre)
     df['CATEGORIA_CLIMA'] = df['EVENTO'].apply(lambda x: "Secos" if x in ["Desabastecimiento de agua", "Sequía", "Racionamiento", "Incendio forestal", "Helada"] else "Lluviosos")
-    
     if 'Codigo Municipio' in df.columns:
         df['Codigo Municipio'] = df['Codigo Municipio'].astype(str).str.replace(r'\.0$', '', regex=True).str.zfill(5)
         df['Codigo Departamento'] = df['Codigo Municipio'].str[:2]
@@ -94,14 +102,15 @@ def cargar_geojsons():
 df = cargar_base_maestra()
 geo_deptos, geo_municipios = cargar_geojsons()
 
+# --- 3. SIDEBAR ---
 with st.sidebar:
     img_html = f'<img src="data:image/png;base64,{logo_base64}" width="150">' if logo_base64 else '<img src="https://portal.gestiondelriesgo.gov.co/SiteAssets/logo-ungrd.png" width="150">'
     st.markdown(f'<div><div class="cajon-logo">{img_html}<div class="cinta-institucional"></div></div></div>', unsafe_allow_html=True)
-    
+
     st.markdown("### ⚙️ Filtros de Análisis")
     st.markdown("**1. Temporalidad**")
     tipo_filtro_temp = st.radio("Alcance temporal:", ["Todo el periodo", "Por mes", "Por trimestre"])
-    
+
     if tipo_filtro_temp == "Todo el periodo":
         f_ini, f_fin = df['FECHA_DATETIME'].min().date(), df['FECHA_DATETIME'].max().date()
         st.info(f"Rango: {f_ini} al {f_fin}")
@@ -111,13 +120,13 @@ with st.sidebar:
         mes_sel = st.selectbox("Seleccione el mes:", sorted(df['PERIODO_MENSUAL'].dropna().unique()))
         mask_temporal = df['PERIODO_MENSUAL'] == mes_sel
         titulo_fecha = f"({mes_sel})"
-    else: 
+    else:
         orden_trimestres = ["junio a agosto", "septiembre a noviembre", "diciembre a febrero", "marzo a mayo"]
         trimestres_presentes = [t for t in orden_trimestres if t in df['TRIMESTRE_FORMAL'].unique()]
         trim_sel = st.selectbox("Seleccione el trimestre:", trimestres_presentes)
         mask_temporal = df['TRIMESTRE_FORMAL'] == trim_sel
         titulo_fecha = f"({trim_sel})"
-        
+
     st.markdown("---")
     st.markdown("**2. Condición y Evento**")
     cat_clima = st.selectbox("Categoría climática:", ["Todas", "Lluviosos", "Secos"])
@@ -130,6 +139,7 @@ with st.sidebar:
     deptos_reales = sorted([d for d in df['Nombre Departamento'].dropna().unique() if "BOGOTA" not in d])
     depto_sel = st.selectbox("Departamento a analizar:", ["Todos (Nacional)"] + deptos_reales)
 
+# --- 4. TÍTULO Y FILTRADO ---
 st.markdown("<div class='seccion-titulo'>Posibles escenarios de riesgo en los próximos meses ante un eventual Fenómeno El Niño. Análogo Niño 2023-2024</div>", unsafe_allow_html=True)
 st.markdown(f"### 📌 Impacto consolidado {titulo_fecha}")
 
@@ -149,6 +159,7 @@ else:
     col_agrup, col_nom = 'Codigo Departamento', 'Nombre Departamento'
     geo_data_activa, alias_geo, titulo_zoom = geo_deptos, "Departamento:", "Nivel: Nacional (Departamentos)"
 
+# --- 5. KPIs ---
 k1, k2, k3, k4, k5, k6, k7 = st.columns(7)
 with k1: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Eventos</div><div class='kpi-valor'>{len(df_dinamico):,}</div></div>", unsafe_allow_html=True)
 with k2: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Familias</div><div class='kpi-valor'>{int(df_dinamico['FAMILIAS'].sum()) if 'FAMILIAS' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
@@ -160,55 +171,138 @@ with k7: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Hectáreas<
 
 st.markdown("<br>", unsafe_allow_html=True)
 
+# --- 6. MAPA Y GRÁFICO ---
 col_mapa, col_graficos = st.columns([0.5, 0.5])
 
 with col_mapa:
     metrica_mapa_txt = st.selectbox("¿Qué variable específica desea mapear y graficar?", list(DIC_METRICAS.keys()))
     metrica_columna = DIC_METRICAS[metrica_mapa_txt]
     st.markdown(f"**{titulo_zoom}**")
-    
+
     if metrica_columna == "FRECUENCIA":
-        escala_c_fol, escala_c_alt = ('YlOrRd', 'yelloworangered') if cat_clima == "Todas" else (('PuBu', 'tealblues') if cat_clima == "Lluviosos" else ('OrRd', 'orangered'))
+        escala_c = "YlOrRd" if cat_clima == "Todas" else ("Blues" if cat_clima == "Lluviosos" else "Oranges")
+    elif "HECTAREAS" in metrica_columna:
+        escala_c = "YlGn"
+    elif "VIAS" in metrica_columna:
+        escala_c = "RdPu"
     else:
-        escala_c_fol, escala_c_alt = ('YlGn', 'yellowgreen') if "HECTAREAS" in metrica_columna else (('PuRd', 'purplered') if "VIAS" in metrica_columna else ('YlOrBr', 'yelloworangebrown'))
-    
+        escala_c = "YlOrBr"
+
     if not df_dinamico.empty and len(geo_data_activa['features']) > 0:
-        if metrica_columna == "FRECUENCIA": agrup_dinamico = df_dinamico.groupby(col_agrup).size().reset_index(name='Valor')
-        else: agrup_dinamico = df_dinamico.groupby(col_agrup)[metrica_columna].sum().reset_index(name='Valor') if metrica_columna in df_dinamico.columns else pd.DataFrame(columns=[col_agrup, 'Valor'])
+        pad_len = 2 if depto_sel == "Todos (Nacional)" else 5
+        if metrica_columna == "FRECUENCIA":
+            agrup_dinamico = df_dinamico.groupby(col_agrup).size().reset_index(name='Valor')
+        else:
+            agrup_dinamico = df_dinamico.groupby(col_agrup)[metrica_columna].sum().reset_index(name='Valor') if metrica_columna in df_dinamico.columns else pd.DataFrame(columns=[col_agrup, 'Valor'])
 
-        agrup_dinamico[col_agrup] = agrup_dinamico[col_agrup].astype(str).str.zfill(2) if depto_sel == "Todos (Nacional)" else agrup_dinamico[col_agrup].astype(str).str.zfill(5)
-        m_dinamico = folium.Map(location=[4.5709, -74.2973], zoom_start=5, tiles="CartoDB positron", control_scale=True)
-        m_dinamico.get_root().html.add_child(folium.Element("<style>svg text { fill: #000000 !important; font-weight: bold !important; font-size: 10px !important; } .legend { transform: scale(0.85); transform-origin: top right; background-color: rgba(255,255,255,0.7); border-radius: 4px; padding: 2px;}</style>"))
-        
+        agrup_dinamico[col_agrup] = agrup_dinamico[col_agrup].astype(str).str.zfill(pad_len)
+        geo_names = {f['properties']['COD_GEO']: f['properties']['NOMBRE_GEO'] for f in geo_data_activa['features']}
+        agrup_dinamico['Nombre'] = agrup_dinamico[col_agrup].map(geo_names).fillna('Sin datos')
+
         if agrup_dinamico['Valor'].sum() > 0:
-            min_val, max_val = agrup_dinamico['Valor'].min(), agrup_dinamico['Valor'].max()
-            final_bins = [0, max_val * 0.5, max_val, max_val * 1.5] if min_val == max_val else (lambda u: u if len(u)>=4 else 3)(sorted(list(set([0] + [int(round(b)) for b in agrup_dinamico['Valor'].quantile([0, 0.25, 0.5, 0.75, 1.0]).tolist()]))))
+            # Calcular centro y zoom dinámicamente para nivel departamental
+            if depto_sel != "Todos (Nacional)" and geo_data_activa['features']:
+                lats, lons = [], []
+                for feat in geo_data_activa['features']:
+                    geom = feat['geometry']
+                    coords = geom['coordinates'][0] if geom['type'] == 'Polygon' else [c for poly in geom['coordinates'] for c in poly[0]]
+                    for c in coords:
+                        lons.append(c[0]); lats.append(c[1])
+                center_lat = (min(lats) + max(lats)) / 2 if lats else 4.5709
+                center_lon = (min(lons) + max(lons)) / 2 if lons else -74.2973
+                span = max(max(lats) - min(lats), max(lons) - min(lons)) if lats else 10
+                zoom = 9 if span < 0.8 else (8 if span < 1.5 else (7 if span < 3 else 6))
+            else:
+                center_lat, center_lon, zoom = 4.3, -73.0, 4.6
 
-            cp = folium.Choropleth(geo_data=geo_data_activa, name='choropleth', data=agrup_dinamico, columns=[col_agrup, 'Valor'], key_on='feature.properties.COD_GEO', fill_color=escala_c_fol, fill_opacity=0.85, line_opacity=0.3, legend_name=metrica_mapa_txt, bins=final_bins).add_to(m_dinamico)
-            for s in cp.geojson.data['features']:
-                val = agrup_dinamico.loc[agrup_dinamico[col_agrup] == s['properties']['COD_GEO'], 'Valor'].values
-                s['properties']['Met'] = f"{int(val[0]):,}".replace(",", ".") if len(val)>0 else "0"
-            folium.GeoJsonTooltip(['NOMBRE_GEO', 'Met'], aliases=[alias_geo, f'{metrica_mapa_txt}:'], style="font-size: 11px; font-family: sans-serif; padding: 5px; background: rgba(255,255,255,0.9); border: 1px solid #005; border-radius: 4px; z-index: 99999; color: black;").add_to(cp.geojson)
-            folium.GeoJson(geo_deptos, style_function=lambda x: {'color': '#333333', 'weight': 1.5, 'fillOpacity': 0}, interactive=False).add_to(m_dinamico)
-            if depto_sel != "Todos (Nacional)": m_dinamico.fit_bounds(cp.get_bounds())
-            st_folium(m_dinamico, width=500, height=450, returned_objects=[])
-        else: st.warning(f"No hay registros de {metrica_mapa_txt.lower()} para esta selección.")
-    else: st.info("Sin datos para dibujar el mapa.")
+            fig_map = px.choropleth_mapbox(
+                agrup_dinamico,
+                geojson=geo_data_activa,
+                locations=col_agrup,
+                featureidkey='properties.COD_GEO',
+                color='Valor',
+                color_continuous_scale=escala_c,
+                range_color=[0, agrup_dinamico['Valor'].max()],
+                mapbox_style='carto-positron',
+                zoom=zoom,
+                center={"lat": center_lat, "lon": center_lon},
+                opacity=0.80,
+                hover_name='Nombre',
+                hover_data={col_agrup: False, 'Nombre': False},
+                labels={'Valor': metrica_mapa_txt},
+            )
+            fig_map.update_traces(
+                hovertemplate='<b>%{hovertext}</b><br>' + metrica_mapa_txt + ': <b>%{z:,.0f}</b><extra></extra>'
+            )
+            fig_map.update_layout(
+                margin={"r": 0, "t": 0, "l": 0, "b": 0},
+                height=460,
+                coloraxis_colorbar=dict(
+                    title=dict(text=metrica_mapa_txt[:18], font=dict(size=11, family='Inter, sans-serif')),
+                    thickness=12, len=0.65, tickformat=',d', outlinewidth=0, x=0.99,
+                ),
+                paper_bgcolor='rgba(0,0,0,0)',
+            )
+            st.plotly_chart(fig_map, use_container_width=True, config={'displayModeBar': False, 'scrollZoom': True})
+        else:
+            st.warning(f"No hay registros de {metrica_mapa_txt.lower()} para esta selección.")
+    else:
+        st.info("Sin datos para dibujar el mapa.")
 
 with col_graficos:
-    st.write(""); st.write("") 
+    st.write(""); st.write("")
     if not df_dinamico.empty:
-        if metrica_columna == "FRECUENCIA": df_top = df_dinamico[col_nom].value_counts().reset_index().rename(columns={'count': 'Valor', col_nom: 'Territorio'})
-        else: df_top = df_dinamico.groupby(col_nom)[metrica_columna].sum().reset_index().rename(columns={metrica_columna: 'Valor', col_nom: 'Territorio'}) if metrica_columna in df_dinamico.columns else pd.DataFrame(columns=['Territorio', 'Valor'])
+        if metrica_columna == "FRECUENCIA":
+            df_top = df_dinamico[col_nom].value_counts().reset_index().rename(columns={'count': 'Valor', col_nom: 'Territorio'})
+        else:
+            df_top = df_dinamico.groupby(col_nom)[metrica_columna].sum().reset_index().rename(columns={metrica_columna: 'Valor', col_nom: 'Territorio'}) if metrica_columna in df_dinamico.columns else pd.DataFrame(columns=['Territorio', 'Valor'])
         df_top = df_top[df_top['Valor'] > 0].sort_values('Valor', ascending=False)
-        
+
         if not df_top.empty:
             buffer = io.BytesIO()
             with pd.ExcelWriter(buffer, engine='openpyxl') as writer: df_top.to_excel(writer, index=False, sheet_name='Ranking')
-            st.download_button(label=f"📥 Descargar ranking de {metrica_mapa_txt.lower()} en Excel", data=buffer.getvalue(), file_name=f"Ranking_{metrica_mapa_txt}_{depto_sel}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
-            chart1 = alt.Chart(df_top.head(10)).mark_bar(cornerRadiusEnd=4).encode(x=alt.X('Valor:Q', title=metrica_mapa_txt, axis=alt.Axis(format='d', tickMinStep=1)), y=alt.Y('Territorio:N', sort='-x', title='', axis=alt.Axis(labelLimit=500, labelFontSize=11)), color=alt.Color('Valor:Q', scale=alt.Scale(scheme=escala_c_alt), legend=None), tooltip=['Territorio', 'Valor']).properties(height=350, title=alt.TitleParams(text=f"Top 10 Afectación")).configure_axis(labelColor='black', titleColor='black', tickColor='black', domainColor='black').configure_title(color='black')
-            st.altair_chart(chart1, use_container_width=True)
+            st.download_button(
+                label=f"📥 Descargar ranking de {metrica_mapa_txt.lower()} en Excel",
+                data=buffer.getvalue(),
+                file_name=f"Ranking_{metrica_mapa_txt}_{depto_sel}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True
+            )
+            top10 = df_top.head(10).copy()
+            fig_bar = px.bar(
+                top10,
+                x='Valor',
+                y='Territorio',
+                orientation='h',
+                color='Valor',
+                color_continuous_scale=escala_c,
+                title='Top 10 Afectación',
+                labels={'Valor': metrica_mapa_txt, 'Territorio': ''},
+                text='Valor',
+            )
+            fig_bar.update_traces(
+                texttemplate='%{text:,.0f}',
+                textposition='outside',
+                textfont=dict(size=10, family='Inter, sans-serif'),
+                marker_line_width=0,
+                hovertemplate='<b>%{y}</b><br>' + metrica_mapa_txt + ': %{x:,.0f}<extra></extra>',
+            )
+            fig_bar.update_layout(
+                height=400,
+                margin=dict(l=0, r=70, t=40, b=10),
+                yaxis=dict(categoryorder='total ascending', tickfont=dict(size=11, family='Inter, sans-serif'), title=''),
+                coloraxis_showscale=False,
+                plot_bgcolor='rgba(248,250,255,0.6)',
+                paper_bgcolor='rgba(0,0,0,0)',
+                font=dict(family='Inter, sans-serif', color='#2c3e50'),
+                title=dict(font=dict(size=14, color='#003366', family='Inter, sans-serif'), x=0.02),
+                xaxis=dict(tickformat=',d', gridcolor='rgba(200,210,230,0.5)', showgrid=True, zeroline=False, tickfont=dict(size=10), title=''),
+                hoverlabel=dict(bgcolor='white', bordercolor='#003366', font=dict(family='Inter', size=12)),
+                bargap=0.25,
+            )
+            st.plotly_chart(fig_bar, use_container_width=True, config={'displayModeBar': False})
 
+# --- 7. GLOSARIO Y FOOTER ---
 st.markdown("""
 <div class="glosario-caja"><b>📖 Clasificación climática de eventos:</b><br><b>🌧️ Condiciones lluviosas:</b> Avenida torrencial, creciente súbita, inundación, movimiento en masa, tormenta eléctrica, vendaval.<br><b>☀️ Condiciones secas:</b> Desabastecimiento de agua, helada, incendio forestal, racionamiento, sequía.</div>
 <div class="footer"><b>Fuentes y créditos técnicos:</b><ul><li>Reportes históricos (UNGRD).</li><li>Geografía oficial DANE (DIVIPOLA).</li></ul><b>Realizado por:</b> Christian Euscátegui. (SCR/UNGRD).<br><b>Elaboración:</b> Junio de 2026.</div>
