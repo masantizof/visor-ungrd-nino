@@ -28,9 +28,9 @@ st.markdown("""
     }
     .cajon-logo { background-color: #ffffff; padding: 15px 15px 10px 15px; border-radius: 12px; box-shadow: 0px 4px 10px rgba(0,0,0,0.1); text-align: center; }
     .cinta-institucional { height: 6px; width: 100%; background: linear-gradient(to right, #00A650 25%, #F9E031 25% 50%, #004F9F 50% 75%, #E30613 75%); border-radius: 3px; margin-top: 12px; }
-    .kpi-card { background-color: #ffffff; border-left: 5px solid #0056b3; padding: 15px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center;}
-    .kpi-valor { font-size: 22px; font-weight: 900; color: #2c3e50; }
-    .kpi-titulo { font-size: 11px; color: #7f8c8d; font-weight: bold; text-transform: uppercase;}
+    .kpi-card { background-color: #ffffff; border-left: 5px solid #0056b3; padding: 10px 8px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center;}
+    .kpi-valor { font-size: clamp(13px, 1.4vw, 20px); font-weight: 900; color: #2c3e50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-titulo { font-size: 10px; color: #7f8c8d; font-weight: bold; text-transform: uppercase; white-space: nowrap; }
     .footer { font-family: 'Segoe UI', sans-serif; font-size: 13px; color: #495057; margin-top: 40px; padding-top: 15px; border-top: 2px solid #dee2e6; background-color: #f8f9fa; padding: 20px; border-radius: 5px; }
     .glosario-caja { background-color: #e9ecef; padding: 15px 20px; border-radius: 5px; border-left: 4px solid #17a2b8; margin-top: 40px; font-size: 13.5px; color: #495057; }
 </style>
