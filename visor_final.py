@@ -42,6 +42,23 @@ st.markdown("""
     .kpi-titulo { font-size: 9px; color: #6c7a89; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; white-space: nowrap; margin-bottom: 4px; }
     .footer { font-family: 'Inter', 'Segoe UI', sans-serif; font-size: 13px; color: #495057; margin-top: 40px; padding: 20px; border-top: 2px solid #dee2e6; background-color: #f8f9fa; border-radius: 8px; }
     .glosario-caja { background: linear-gradient(135deg, #e8f4f8 0%, #e9ecef 100%); padding: 16px 20px; border-radius: 8px; border-left: 4px solid #17a2b8; margin-top: 40px; font-size: 13.5px; color: #495057; line-height: 1.7; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 0.5rem; }
+    @media (max-width: 900px) {
+        .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 640px) {
+        .stApp::before { width: 60px !important; height: 60px !important; }
+        .seccion-titulo { font-size: 17px !important; margin-top: 0 !important; padding-left: 0 !important; }
+        div.block-container { padding-top: 0.5rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; }
+        .kpi-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .kpi-card { padding: 8px 5px; }
+        .kpi-valor { font-size: clamp(11px, 3.8vw, 16px) !important; }
+        .kpi-titulo { font-size: 8px !important; }
+    }
+    @media (max-width: 400px) {
+        .stApp::before { display: none !important; }
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -160,14 +177,20 @@ else:
     geo_data_activa, alias_geo, titulo_zoom = geo_deptos, "Departamento:", "Nivel: Nacional (Departamentos)"
 
 # --- 5. KPIs ---
-k1, k2, k3, k4, k5, k6, k7 = st.columns(7)
-with k1: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Eventos</div><div class='kpi-valor'>{len(df_dinamico):,}</div></div>", unsafe_allow_html=True)
-with k2: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Familias</div><div class='kpi-valor'>{int(df_dinamico['FAMILIAS'].sum()) if 'FAMILIAS' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
-with k3: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Personas</div><div class='kpi-valor'>{int(df_dinamico['PERSONAS'].sum()) if 'PERSONAS' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
-with k4: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Acueductos</div><div class='kpi-valor'>{int(df_dinamico['ACUED.'].sum()) if 'ACUED.' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
-with k5: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>C. Salud</div><div class='kpi-valor'>{int(df_dinamico['C.SALUD'].sum()) if 'C.SALUD' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
-with k6: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Vías</div><div class='kpi-valor'>{int(df_dinamico['VIAS'].sum()) if 'VIAS' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
-with k7: st.markdown(f"<div class='kpi-card'><div class='kpi-titulo'>Hectáreas</div><div class='kpi-valor'>{int(df_dinamico['HECTAREAS'].sum()) if 'HECTAREAS' in df_dinamico else 0:,}</div></div>", unsafe_allow_html=True)
+_kpis = [
+    ("Eventos",    f"{len(df_dinamico):,}"),
+    ("Familias",   f"{int(df_dinamico['FAMILIAS'].sum()) if 'FAMILIAS' in df_dinamico else 0:,}"),
+    ("Personas",   f"{int(df_dinamico['PERSONAS'].sum()) if 'PERSONAS' in df_dinamico else 0:,}"),
+    ("Acueductos", f"{int(df_dinamico['ACUED.'].sum()) if 'ACUED.' in df_dinamico else 0:,}"),
+    ("C. Salud",   f"{int(df_dinamico['C.SALUD'].sum()) if 'C.SALUD' in df_dinamico else 0:,}"),
+    ("Vías",       f"{int(df_dinamico['VIAS'].sum()) if 'VIAS' in df_dinamico else 0:,}"),
+    ("Hectáreas",  f"{int(df_dinamico['HECTAREAS'].sum()) if 'HECTAREAS' in df_dinamico else 0:,}"),
+]
+_items = "".join(
+    f"<div class='kpi-card'><div class='kpi-titulo'>{t}</div><div class='kpi-valor'>{v}</div></div>"
+    for t, v in _kpis
+)
+st.markdown(f"<div class='kpi-grid'>{_items}</div>", unsafe_allow_html=True)
 
 st.markdown("<br>", unsafe_allow_html=True)
 
